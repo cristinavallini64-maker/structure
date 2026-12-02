@@ -847,8 +847,6 @@ function _rfWord(a,b){
   if(a===b||_rfUK(a)===_rfUK(b))return 0;
   if(!/^[a-z']+$/.test(a)||!/^[a-z']+$/.test(b)||b.length<2)return -1;
   if(_RF_GRAM.has(a)||_RF_IRR.has(a))return -1;
-  /* ausiliari e modali (anche dentro le contrazioni: havn't, dosen't, would'nt) non sono mai refusi: errore grammaticale */
-  if(/^(am|is|are|was|were|be|been|being|has|have|had|having|do|does|did|will|would|shall|should|can|could|may|might|must|need)$/.test(b))return -1;
   if(_RF_IRR.has(b)&&/ed$/.test(a)&&!/ed$/.test(b))return -1;
   const SUF=/^(s|es|d|ed|ing|r|er|st|est|n|en|ly|'s)$/;
   if(a.startsWith(b)&&SUF.test(a.slice(b.length)))return -1;
