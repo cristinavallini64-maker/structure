@@ -32,15 +32,21 @@
 // Azioni: start · resume · menu · answer · restart
 // Variabili: GEMINI_API_KEY, e facoltative GEMINI_API_KEY_2 … GEMINI_API_KEY_10
 // (usate a rotazione: se una ha la quota esaurita si passa alla successiva) · MODEL
-// Riserva gratuita senza chiave: se tutte le chiavi Gemini sono esaurite, il
-// Worker usa Workers AI di Cloudflare (serve il binding "AI" nelle impostazioni).
+// Modelli: gemini-3.5-flash-lite, poi gemini-3.8-flash. Se un modello è sovraccarico
+// (503) o non risponde entro 8 s si passa subito all'altro; con la quota esaurita
+// (429) si passa alla chiave successiva. Niente riserva Llama: se Gemini non
+// risponde, il programma usa i suoi messaggi fissi.
 // Il Worker è unico per tutte le unità: i contenuti (argomenti, punti
 // della regola, copioni, tempi ammessi e vietati) li manda la pagina
 // studia-uN-index.html. Per una nuova unità si crea solo la pagina.
 // ============================================================
 
-const MODEL_DEFAULT = "gemini-3.1-flash-lite";
-const MODEL_RISERVA = "gemini-flash-latest";
+const MODEL_DEFAULT = "gemini-3.5-flash-lite";
+const MODEL_RISERVA = "gemini-3.8-flash";
+// modelli che Google sta dismettendo (sovraccarichi): se la variabile MODEL del Worker
+// indica uno di questi, viene ignorata e si usano i due modelli qui sopra
+const MODELLI_SUPERATI = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"];
+const modelloScelto = env => (env.MODEL && !MODELLI_SUPERATI.includes(String(env.MODEL).trim())) ? String(env.MODEL).trim() : MODEL_DEFAULT;
 const MODEL_CLOUDFLARE = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const ORIGINE = "https://cristinavallini64-maker.github.io";
 const CORS = {
@@ -1278,11 +1284,11 @@ function creaMotore(UNIT) {
     const tutte = chiavi(env);
     if (!tutte.length) {
       ultimoErrore = "nessuna chiave Gemini nel Worker";
-      return chiamaCloudflare(env, system, user, tool);
+      return null;
     }
     const inizio = Math.floor(Math.random() * tutte.length);
     const giro = tutte.slice(inizio).concat(tutte.slice(0, inizio));
-    const modelli = (modelloPrima ? [modelloPrima, env.MODEL || MODEL_DEFAULT] : [env.MODEL || MODEL_DEFAULT, MODEL_RISERVA]).filter((m, i, a) => a.indexOf(m) === i);
+    const modelli = (modelloPrima ? [modelloPrima, modelloScelto(env), MODEL_RISERVA] : [modelloScelto(env), MODEL_RISERVA]).filter((m, i, a) => a.indexOf(m) === i);
     sovraccarico = false;
     let provate = 0;
     for (const modello of modelli) {
@@ -1296,7 +1302,7 @@ function creaMotore(UNIT) {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`, {
             method: "POST",
             headers: { "x-goog-api-key": chiave, "content-type": "application/json" },
-            signal: AbortSignal.timeout(Math.max(1000, Math.min(modelloPrima ? 28000 : 12000, restante() - 500))),
+            signal: AbortSignal.timeout(Math.max(1000, Math.min(modelloPrima ? 20000 : 8000, restante() - 500))),
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: system }] },
               contents: [{ role: "user", parts: [{ text: user }] }],
@@ -1314,7 +1320,8 @@ function creaMotore(UNIT) {
             ultimoErrore = `Gemini ${res.status}${limite ? " (" + limite + ")" : ""}: ${String(m).split(". ")[0].slice(0, 120)}`;
             diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
             if (res.status === 429) { sovraccarico = true; continue; }
-            if (res.status >= 500) { sovraccarico = true; await pausa(400); continue; }
+            // sovraccarico del modello: vale per tutte le chiavi, si passa subito al modello successivo
+            if (res.status >= 500) { sovraccarico = true; break; }
             if (res.status === 400 || res.status === 403) continue;
             return null;
           }
@@ -1333,13 +1340,14 @@ function creaMotore(UNIT) {
           ultimoErrore = `collegamento a Gemini fallito: ${String(e && e.message || e).slice(0, 150)}`;
           diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
           sovraccarico = true;
+          // nessuna risposta in tempo: il modello e' intasato, si passa al modello successivo
+          if (e && (e.name === "TimeoutError" || e.name === "AbortError")) break;
           await pausa(400);
         }
       }
     }
     ultimoErrore += ` · chiavi nel Worker: ${tutte.length}, tentativi: ${provate}`;
-    const cf = restante() > 3000 ? await chiamaCloudflare(env, system, user, tool) : null;
-    if (cf) return cf;
+    // la riserva Cloudflare (Llama) non si usa: se Gemini non risponde, il programma usa i suoi messaggi fissi
     return null;
   }
 
