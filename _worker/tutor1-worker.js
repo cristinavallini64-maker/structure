@@ -32,7 +32,7 @@
 // Azioni: start · resume · menu · answer · restart
 // Variabili: GEMINI_API_KEY, e facoltative GEMINI_API_KEY_2 … GEMINI_API_KEY_10
 // (usate a rotazione: se una ha la quota esaurita si passa alla successiva) · MODEL
-// Modelli: gemini-3.5-flash-lite, poi gemini-3.8-flash. Se un modello è sovraccarico
+// Modelli: gemini-3.5-flash-lite, poi gemini-3.8-flash, gemini-3.6-flash, gemini-3.1-flash-lite. Se un modello è sovraccarico
 // (503) o non risponde entro 8 s si passa subito all'altro; con la quota esaurita
 // (429) si passa alla chiave successiva. Niente riserva Llama: se Gemini non
 // risponde, il programma usa i suoi messaggi fissi.
@@ -43,6 +43,8 @@
 
 const MODEL_DEFAULT = "gemini-3.5-flash-lite";
 const MODEL_RISERVA = "gemini-3.8-flash";
+// altri modelli da provare se i primi due sono intasati (Google risponde "high demand" in un secondo)
+const MODELLI_ULTERIORI = ["gemini-3.6-flash", "gemini-3.1-flash-lite"];
 // modelli che Google sta dismettendo (sovraccarichi): se la variabile MODEL del Worker
 // indica uno di questi, viene ignorata e si usano i due modelli qui sopra
 const MODELLI_SUPERATI = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"];
@@ -1288,7 +1290,7 @@ function creaMotore(UNIT) {
     }
     const inizio = Math.floor(Math.random() * tutte.length);
     const giro = tutte.slice(inizio).concat(tutte.slice(0, inizio));
-    const modelli = (modelloPrima ? [modelloPrima, modelloScelto(env), MODEL_RISERVA] : [modelloScelto(env), MODEL_RISERVA]).filter((m, i, a) => a.indexOf(m) === i);
+    const modelli = (modelloPrima ? [modelloPrima, modelloScelto(env), MODEL_RISERVA, ...MODELLI_ULTERIORI] : [modelloScelto(env), MODEL_RISERVA, ...MODELLI_ULTERIORI]).filter((m, i, a) => a.indexOf(m) === i);
     sovraccarico = false;
     let provate = 0;
     for (const modello of modelli) {

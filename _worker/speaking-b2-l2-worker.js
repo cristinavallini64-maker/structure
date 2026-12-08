@@ -7,7 +7,7 @@
       Facoltative, per avere più quota gratuita: GEMINI_API_KEY_2 … _10
       (meglio se create in progetti Google diversi). Se una chiave ha la
       quota esaurita, il Worker prova la successiva.
-   3. Modelli: gemini-3.5-flash-lite, poi gemini-3.8-flash. Se un modello è
+   3. Modelli: gemini-3.5-flash-lite, poi 3.8-flash, 3.6-flash, 3.1-flash-lite. Se un modello è
       sovraccarico o non risponde entro 8 secondi si passa subito all'altro.
       Niente riserva Llama.
    4. L'URL del Worker va in WORKER_URL dentro speaking-b2-l2.html
@@ -227,7 +227,7 @@ async function chiamaGemini(env, system, messages, mode, scadenza){
   const inizio = Math.floor(Math.random()*tutte.length);
   const giro = tutte.slice(inizio).concat(tutte.slice(0,inizio));
   let ultimo = "", senzaThinking = false;
-  for(const modello of [MODEL, MODEL_RISERVA]){
+  for(const modello of [MODEL, MODEL_RISERVA, "gemini-3.6-flash", "gemini-3.1-flash-lite"]){
     for(let k=0; k<giro.length; k++){
       const chiave = giro[k];
       const resta = scadenza - Date.now();
