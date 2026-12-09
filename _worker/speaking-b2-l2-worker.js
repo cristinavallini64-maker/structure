@@ -227,7 +227,7 @@ async function chiamaGemini(env, system, messages, mode, scadenza){
   const inizio = Math.floor(Math.random()*tutte.length);
   const giro = tutte.slice(inizio).concat(tutte.slice(0,inizio));
   let ultimo = "", senzaThinking = false;
-  for(const modello of [MODEL, MODEL_RISERVA, "gemini-3.6-flash", "gemini-3.1-flash-lite"]){
+  for(const modello of [MODEL, "gemini-3.1-flash-lite", "gemini-3.6-flash", MODEL_RISERVA]){   // prima i Lite: i Flash hanno solo 20 richieste al giorno per chiave
     for(let k=0; k<giro.length; k++){
       const chiave = giro[k];
       const resta = scadenza - Date.now();

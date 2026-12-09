@@ -32,7 +32,7 @@
 // Azioni: start · resume · menu · answer · restart
 // Variabili: GEMINI_API_KEY, e facoltative GEMINI_API_KEY_2 … GEMINI_API_KEY_10
 // (usate a rotazione: se una ha la quota esaurita si passa alla successiva) · MODEL
-// Modelli: gemini-3.5-flash-lite, poi gemini-3.8-flash, gemini-3.6-flash, gemini-3.1-flash-lite. Se un modello è sovraccarico
+// Modelli: gemini-3.5-flash-lite, poi gemini-3.1-flash-lite, gemini-3.6-flash, gemini-3.8-flash. Se un modello è sovraccarico
 // (503) o non risponde entro 8 s si passa subito all'altro; con la quota esaurita
 // (429) si passa alla chiave successiva. Niente riserva Llama: se Gemini non
 // risponde, il programma usa i suoi messaggi fissi.
@@ -42,9 +42,10 @@
 // ============================================================
 
 const MODEL_DEFAULT = "gemini-3.5-flash-lite";
-const MODEL_RISERVA = "gemini-3.8-flash";
-// altri modelli da provare se i primi due sono intasati (Google risponde "high demand" in un secondo)
-const MODELLI_ULTERIORI = ["gemini-3.6-flash", "gemini-3.1-flash-lite"];
+// la riserva e' l'altro modello Lite: i Flash hanno solo 20 richieste al giorno per chiave e a meta' mattina
+// sono gia' finiti, quindi come riserva non servono (restano in fondo alla fila)
+const MODEL_RISERVA = "gemini-3.1-flash-lite";
+const MODELLI_ULTERIORI = ["gemini-3.6-flash", "gemini-3.8-flash"];
 // modelli che Google sta dismettendo (sovraccarichi): se la variabile MODEL del Worker
 // indica uno di questi, viene ignorata e si usano i due modelli qui sopra
 const MODELLI_SUPERATI = ["gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"];
@@ -1283,7 +1284,7 @@ function creaMotore(UNIT) {
   }
 
   // dopo quanti millisecondi senza risposta si manda la stessa domanda anche al modello successivo
-  const ATTESA_PARALLELO = 3000;
+  const ATTESA_PARALLELO = 2500;
 
   // un modello, provato con le chiavi a rotazione: restituisce { args } se va bene, {} se non va
   async function provaModello(env, modello, giro, system, user, tool, stop) {
@@ -2295,11 +2296,16 @@ function creaMotore(UNIT) {
     const altri = UNIT.topics.map((x, i) => i === t ? "" : `${x.title}:\n${x.points.map(p => `- ${p.titolo}: ${p.regola}`).join("\n")}`).filter(Boolean).join("\n\n");
     const punti = tp.points.map(p => `- ${p.titolo}: ${p.regola}`).join("\n");
     const esempi = [...new Set(tp.scoperta.passi.map(p => p.mostra).flat())].slice(0, 12).join("\n");
+    // le indicazioni dell'insegnante su come costruire le frasi di ogni punto (le stesse che riceve il tutor Studia)
+    const note = tp.points.filter(p => p.nota).map(p => `- ${p.titolo}: ${p.nota}`).join("\n");
     return `<argomento>${tp.title}</argomento>
   <tempi_e_forme_ammessi>${tp.tempi}</tempi_e_forme_ammessi>
   <la_regola>
   ${punti}
-  </la_regola>
+  </la_regola>${note ? `
+  <come_costruire_le_frasi_da_completare (indicazioni OBBLIGATORIE dell'insegnante, punto per punto: seguile alla lettera quando proponi una frase; dove dicono «attese» intendono le risposte giuste; se indicano un formato preciso, per esempio «Completa la seconda frase… Usa la parola USED» con la frase di partenza, la freccia → e la seconda frase con lo spazio, usa SEMPRE quel formato, scrivendo frase di partenza e seconda frase su DUE righe, la seconda per ultima)>
+  ${note}
+  </come_costruire_le_frasi_da_completare>` : ""}
   <in_breve>
   ${tp.scoperta.sintesi.join("\n")}
   </in_breve>
@@ -2459,7 +2465,12 @@ function creaMotore(UNIT) {
       if (giaUsata(fr)) return { ok: true, fr };
       // senza tempo per la verifica non passa niente di non controllato: si usa la frase fissa del copione
       if (restante() < 9000) return { ok: false, fr, problema: "non verificata (tempo esaurito)", tempo: true };
-      const v = await verificaEsercizio(env, fr, x.risposte.length ? x.risposte : ["(non indicate: scrivile tu)"], UNIT.topics[t].title, UNIT.topics[t].tempi);
+      // esercizio di trasformazione con parola obbligata («Usa la parola USED», frase di partenza → seconda frase):
+      // la consegna rende giusta una sola forma, quindi la prova dell'altro tempo non si applica
+      const obbligata = (String(x.messaggio || "").match(/[Uu]sa la parola\s+[«"“]?([A-Z]{2,}(?:\s+[A-Z]{2,})?)/) || [])[1];
+      const v = obbligata
+        ? await verificaEsercizio(env, fr, x.risposte.length ? x.risposte : ["(non indicate: scrivile tu)"], `${UNIT.topics[t].title} (esercizio di trasformazione: lo studente DEVE usare la parola ${obbligata} nello spazio; le forme senza ${obbligata} non contano come alternative)`, "")
+        : await verificaEsercizio(env, fr, x.risposte.length ? x.risposte : ["(non indicate: scrivile tu)"], UNIT.topics[t].title, UNIT.topics[t].tempi);
       if (v && v.corretto !== false && !x.risposte.length && Array.isArray(v.risposte_giuste)) x.risposte = v.risposte_giuste.filter(y => typeof y === "string" && y.trim()).slice(0, 8);
       if (v && v.corretto !== false) {
         // le risposte arrivate dalla verifica possono essere già scritte nel messaggio
@@ -2472,7 +2483,7 @@ function creaMotore(UNIT) {
     if (a && typeof a.messaggio === "string") {
       let c = restante() > 12000 ? await controllaEsercizio(a)
         : (!rigaFrase(a.messaggio) || giaUsata(rigaFrase(a.messaggio)) ? { ok: true } : { ok: false, fr: rigaFrase(a.messaggio), problema: "non verificata (tempo esaurito)", tempo: true });
-      for (let giro = 0; !c.ok && !c.tempo && giro < 2 && restante() > 14000; giro++) {
+      for (let giro = 0; !c.ok && !c.tempo && giro < 1 && restante() > 14000; giro++) {
         diag.push({ esercizio_scartato: c.fr, problema: c.problema });
         const a3 = await chiamaRaw(env, METODO_SPIEGA, `${user}\n\nATTENZIONE: la frase che avevi proposto («${c.fr}», risposte: ${(a.risposte || []).join(" / ")}) non va bene: ${String(c.problema).slice(0, 300)}. Riscrivi il messaggio con una frase diversa e corretta: una situazione NUOVA, con un verbo diverso da quelli degli esempi del messaggio, e la forma da scrivere non deve comparire da nessuna parte nel messaggio.`, TOOL_SPIEGA);
         if (!a3 || typeof a3.messaggio !== "string" || !a3.messaggio.trim()) break;
