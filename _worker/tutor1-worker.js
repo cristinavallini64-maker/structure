@@ -1282,6 +1282,72 @@ function creaMotore(UNIT) {
     return { intento: INTENTI.includes(a.intento) ? a.intento : "", classe: a.classe, messaggio: a.messaggio.trim(), errore: typeof a.errore === "string" ? a.errore.trim() : "", aggiunte, domanda: a.domanda, riserva: a.riserva };
   }
 
+  // dopo quanti millisecondi senza risposta si manda la stessa domanda anche al modello successivo
+  const ATTESA_PARALLELO = 3000;
+
+  // un modello, provato con le chiavi a rotazione: restituisce { args } se va bene, {} se non va
+  async function provaModello(env, modello, giro, system, user, tool, stop) {
+    for (let k = 0; k < giro.length; k++) {
+      const chiave = giro[k];
+      if (stop.aborted) return {};
+      if (restante() < 1500) { ultimoErrore = `tempo scaduto (${TEMPO_MASSIMO / 1000} s)`; sovraccarico = true; return {}; }
+      provateTot++;
+      const t0 = Date.now();
+      try {
+        const generationConfig = { temperature: 0.5, maxOutputTokens: 4096 };
+        if (!senzaThinking) generationConfig.thinkingConfig = { thinkingLevel: modelloPrima ? "low" : "minimal" };
+        const limite = AbortSignal.timeout(Math.max(1000, Math.min(modelloPrima ? 15000 : 8000, restante() - 500)));
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": chiave, "content-type": "application/json" },
+          signal: AbortSignal.any ? AbortSignal.any([stop, limite]) : limite,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: user }] }],
+            tools: [{ functionDeclarations: [{ name: tool.name, description: tool.description, parameters: tool.input_schema }] }],
+            toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: [tool.name] } },
+            generationConfig
+          })
+        });
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          if (res.status === 400 && !senzaThinking && /thinking/i.test(t)) { senzaThinking = true; k--; continue; }
+          let m = t;
+          try { m = JSON.parse(t).error.message || t; } catch (e) {}
+          const quota = (t.match(/quotaId"?\s*:\s*"([^"]+)"/) || [])[1] || (String(m).match(/limit:\s*\d+/) || [])[0] || "";
+          ultimoErrore = `Gemini ${res.status}${quota ? " (" + quota + ")" : ""}: ${String(m).split(". ")[0].slice(0, 120)}`;
+          diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
+          sovraccarico = true;
+          // sovraccarico del modello: vale per tutte le chiavi, inutile provare le altre
+          if (res.status >= 500) return {};
+          // quota esaurita o chiave non valida: si prova la chiave successiva
+          continue;
+        }
+        const d = await res.json();
+        const parti = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+        const fc = parti.map(x => x.functionCall).find(f => f && f.name === tool.name);
+        if (!fc || !fc.args) {
+          const motivo = d.candidates && d.candidates[0] && d.candidates[0].finishReason;
+          ultimoErrore = `risposta di Gemini non utilizzabile${motivo ? " (" + motivo + ")" : ""}`;
+          diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
+          return {};
+        }
+        diag.push({ modello, ms: Date.now() - t0 });
+        return { args: fc.args };
+      } catch (e) {
+        if (stop.aborted) return {};
+        ultimoErrore = `collegamento a Gemini fallito: ${String(e && e.message || e).slice(0, 150)}`;
+        diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
+        sovraccarico = true;
+        // nessuna risposta in tempo: il modello e' intasato, inutile provare le altre chiavi
+        if (e && (e.name === "TimeoutError" || e.name === "AbortError")) return {};
+        await pausa(300);
+      }
+    }
+    return {};
+  }
+
+  let provateTot = 0;
   async function chiamaRaw(env, system, user, tool) {
     const tutte = chiavi(env);
     if (!tutte.length) {
@@ -1292,63 +1358,30 @@ function creaMotore(UNIT) {
     const giro = tutte.slice(inizio).concat(tutte.slice(0, inizio));
     const modelli = (modelloPrima ? [modelloPrima, modelloScelto(env), MODEL_RISERVA, ...MODELLI_ULTERIORI] : [modelloScelto(env), MODEL_RISERVA, ...MODELLI_ULTERIORI]).filter((m, i, a) => a.indexOf(m) === i);
     sovraccarico = false;
-    let provate = 0;
-    for (const modello of modelli) {
-      for (const chiave of giro) {
-        if (restante() < 1500) { ultimoErrore = `tempo scaduto (${TEMPO_MASSIMO / 1000} s)`; sovraccarico = true; break; }
-        provate++;
-        const t0 = Date.now();
-        try {
-          const generationConfig = { temperature: 0.5, maxOutputTokens: 4096 };
-          if (!senzaThinking) generationConfig.thinkingConfig = { thinkingLevel: modelloPrima ? "low" : "minimal" };
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent`, {
-            method: "POST",
-            headers: { "x-goog-api-key": chiave, "content-type": "application/json" },
-            signal: AbortSignal.timeout(Math.max(1000, Math.min(modelloPrima ? 20000 : 8000, restante() - 500))),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: "user", parts: [{ text: user }] }],
-              tools: [{ functionDeclarations: [{ name: tool.name, description: tool.description, parameters: tool.input_schema }] }],
-              toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: [tool.name] } },
-              generationConfig
-            })
-          });
-          if (!res.ok) {
-            const t = await res.text().catch(() => "");
-            if (res.status === 400 && !senzaThinking && /thinking/i.test(t)) { senzaThinking = true; provate--; giro.push(chiave); continue; }
-            let m = t;
-            try { m = JSON.parse(t).error.message || t; } catch (e) {}
-            const limite = (t.match(/quotaId"?\s*:\s*"([^"]+)"/) || [])[1] || (String(m).match(/limit:\s*\d+/) || [])[0] || "";
-            ultimoErrore = `Gemini ${res.status}${limite ? " (" + limite + ")" : ""}: ${String(m).split(". ")[0].slice(0, 120)}`;
-            diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
-            if (res.status === 429) { sovraccarico = true; continue; }
-            // sovraccarico del modello: vale per tutte le chiavi, si passa subito al modello successivo
-            if (res.status >= 500) { sovraccarico = true; break; }
-            if (res.status === 400 || res.status === 403) continue;
-            return null;
-          }
-          sovraccarico = false;
-          diag.push({ modello, ms: Date.now() - t0 });
-          const d = await res.json();
-          const parti = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
-          const fc = parti.map(x => x.functionCall).find(f => f && f.name === tool.name);
-          if (!fc || !fc.args) {
-            const motivo = d.candidates && d.candidates[0] && d.candidates[0].finishReason;
-            ultimoErrore = `risposta di Gemini non utilizzabile${motivo ? " (" + motivo + ")" : ""}`;
-            return null;
-          }
-          return fc.args;
-        } catch (e) {
-          ultimoErrore = `collegamento a Gemini fallito: ${String(e && e.message || e).slice(0, 150)}`;
-          diag.push({ modello, ms: Date.now() - t0, errore: ultimoErrore });
-          sovraccarico = true;
-          // nessuna risposta in tempo: il modello e' intasato, si passa al modello successivo
-          if (e && (e.name === "TimeoutError" || e.name === "AbortError")) break;
-          await pausa(400);
-        }
-      }
+    provateTot = 0;
+    // Se il modello non risponde entro ATTESA_PARALLELO, la stessa domanda parte anche verso il
+    // modello successivo (con chiave diversa) e si usa la prima risposta buona che arriva.
+    const vinto = new AbortController();
+    const attivi = new Map();
+    let prossimo = 0;
+    const lancia = () => {
+      if (prossimo >= modelli.length || restante() < 2500) return false;
+      const id = prossimo++;
+      const giroQui = giro.slice(id % giro.length).concat(giro.slice(0, id % giro.length));
+      attivi.set(id, provaModello(env, modelli[id], giroQui, system, user, tool, vinto.signal).then(r => ({ id, r })));
+      return true;
+    };
+    lancia();
+    while (attivi.size) {
+      const corse = [...attivi.values()];
+      if (attivi.size === 1 && prossimo < modelli.length) corse.push(pausa(ATTESA_PARALLELO).then(() => ({ timer: true })));
+      const esito = await Promise.race(corse);
+      if (esito.timer) { lancia(); continue; }
+      attivi.delete(esito.id);
+      if (esito.r && esito.r.args) { vinto.abort(); sovraccarico = false; return esito.r.args; }
+      if (!attivi.size) lancia();
     }
-    ultimoErrore += ` · chiavi nel Worker: ${tutte.length}, tentativi: ${provate}`;
+    ultimoErrore += ` · chiavi nel Worker: ${tutte.length}, tentativi: ${provateTot}`;
     // la riserva Cloudflare (Llama) non si usa: se Gemini non risponde, il programma usa i suoi messaggi fissi
     return null;
   }
@@ -2387,7 +2420,7 @@ function creaMotore(UNIT) {
   ${notaRisposta}
   ${ultimo && ultimo.chi === "Studente" && chiedeSoluzione(ultimo.testo) ? "NOTA DEL PROGRAMMA: lo studente ti ha chiesto la risposta. Dagliela ADESSO, chiaramente, con il perché in una frase, poi proponi una frase nuova. Non rifiutare e non fare altre domande-guida." : ""}
   COMPITO: ${msgs.length ? "scrivi il tuo prossimo messaggio: rispondi a quello che lo studente ha appena scritto, e vai avanti con la lezione." : "comincia la lezione: saluta in una riga, poi parti dal racconto o dalle frasi in inglese e spiega il significato delle parole e delle forme."}`;
-    modelloPrima = env.MODEL_SPIEGA || MODEL_RISERVA;
+    modelloPrima = env.MODEL_SPIEGA || MODEL_DEFAULT; // il modello veloce per primo: se non risponde, dopo 3 s parte anche il Flash
     scadenza = Date.now() + 45000;
     let a = await chiamaRaw(env, METODO_SPIEGA, user, TOOL_SPIEGA);
     const smentisce = m => /^(?:[^.!?\n]{0,40})?(non è corrett|non è giust|attenzione|riprova|sbagliat|non ci siamo|quasi|rileggi)/i.test(String(m || "").trim());
