@@ -144,6 +144,32 @@ body{font-family:'Poppins',sans-serif;background:#fff;color:#111;display:flex;fl
 
 <!-- SLIDE 3 -->
 <div class="slide" id="s3">
+  <div class="slide-title">🧩 CAN e MUST — le forme che mancano</div>
+  <div class="intro"><strong>can</strong> ha solo due forme: <strong>can</strong> (presente) e <strong>could</strong> (passato). <strong>must</strong> ha solo il presente. Per tutti gli altri tempi servono le parafrasi <strong>be able to</strong> e <strong>have to</strong>.</div>
+  <div class="rule-row">
+    <div class="rule-name" data-tw="CAN AL FUTURO"></div>
+    <div class="rule-ex" data-tw="will / may / might + ❮be able to❯ + base form"></div>
+    <div class="rule-it">If you practise every day, you'll be able to pass the test. — Se ti eserciti ogni giorno, riuscirai a passare il test. (NON you will can)</div>
+  </div>
+  <div class="rule-row">
+    <div class="rule-name" data-tw="MUST AL FUTURO"></div>
+    <div class="rule-ex" data-tw="will / may / might + ❮have to❯ + base form"></div>
+    <div class="rule-it">If the bus doesn't come, we'll have to walk. — Se l'autobus non arriva, dovremo andare a piedi. (NON we will must)</div>
+  </div>
+  <div class="rule-row">
+    <div class="rule-name" data-tw="CAN NEGLI ALTRI TEMPI"></div>
+    <div class="rule-ex" data-tw="have / has ❮been able to❯ + base form"></div>
+    <div class="rule-it">I haven't been able to finish the project. — Non sono riuscito a finire il progetto.</div>
+  </div>
+  <div class="rule-row">
+    <div class="rule-name" data-tw="MUST AL PASSATO"></div>
+    <div class="rule-ex" data-tw="❮had to❯ + base form"></div>
+    <div class="rule-it">We had to wait for an hour. — Abbiamo dovuto aspettare un'ora.</div>
+  </div>
+  <div class="warn">⚡ <strong>be able to</strong> e <strong>have to</strong> coprono i tempi che <strong>can / could</strong> e <strong>must</strong> non hanno: sono le loro forme passate e future.</div>
+</div>
+
+<div class="slide" id="s4">
   <div class="slide-title">🚨 ATTENZIONE</div>
   <div class="intro">Errori tipici degli studenti italiani.</div>
   <div class="err-pair">
@@ -169,7 +195,7 @@ body{font-family:'Poppins',sans-serif;background:#fff;color:#111;display:flex;fl
 </div>
 <script>
 document.querySelectorAll('[data-tw]').forEach(el=>el.textContent='');
-const TOTAL=4;let cur=0,busy=false;
+const TOTAL=5;let cur=0,busy=false;
 const dotsEl=document.getElementById('dots');
 for(let i=0;i<TOTAL;i++){const d=document.createElement('div');d.className='dot'+(i===0?' active':'');dotsEl.appendChild(d);}
 function tw(el,text,speed){return new Promise(resolve=>{el.textContent='';const c=document.createElement('span');c.className='cursor';el.appendChild(c);const plain=text.replace(/\u276e|\u276f/g,'');let i=0;function tick(){if(i>=plain.length){c.remove();resolve();return;}c.insertAdjacentText('beforebegin',plain[i++]);setTimeout(tick,speed);}tick();});}
