@@ -124,6 +124,7 @@ details.ex .body{padding:14px 18px 16px;}
 .verdict{margin-top:12px;border-radius:10px;padding:10px 13px;font-size:14.5px;font-weight:700;}
 .verdict.ok{background:var(--done-soft);color:#146c3c;}
 .verdict.ko{background:var(--bad-soft);color:#9b2525;}
+.what{display:block;margin-top:5px;font-size:13.5px;line-height:1.45;color:#9b2525;} .what.in{display:inline;margin:0;}
 .typo{display:block;font-size:13px;font-weight:700;color:#8a6500;margin-top:3px;}
 .btn.redo{background:transparent;color:var(--ink);border:1.5px solid var(--line2);}
 </style>
@@ -173,6 +174,81 @@ function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const m=[];for(let i
 function wordOk(val,acc){const v=normW(val);if(!v)return 0;const A=acc.map(normW);if(A.includes(v))return 1;
   const flat=x=>x.replace(/[- ]/g,"");if(A.some(a=>flat(a)===flat(v)))return 1;
   if(A.some(a=>a.length>=6&&lev(a,v)<=1&&a.slice(-1)===v.slice(-1)))return 2;return 0;}
+
+/* ================= COSA NON VA: riconosce gli errori tipici nella risposta dello studente ================= */
+const PS_AS_PP="went|ate|stole|began|fell|forgot|spoke|saw|took|broke|drove|wrote|knew|came|ran|gave|did|rode|sang|swam|drank|chose|woke|flew|threw|grew|wore";
+function wordsDiff(a,c,m){const ta=a.replace(/,/g,"").split(" "),tc=c.replace(/,/g,"").split(" ");
+  if(ta.slice().sort().join(" ")===tc.slice().sort().join(" ")){m.push("le parole ci sono tutte, ma l'ordine è sbagliato");return;}
+  const extra=ta.filter(t=>!tc.includes(t)),miss=tc.filter(t=>!ta.includes(t));
+  if(extra.length)m.push("non vanno bene qui: "+extra.join(", "));if(miss.length)m.push("mancano: "+miss.join(", "));}
+function diagWord(v,acc){const a=normW(v);if(!a)return ["non hai scritto niente"];const A=acc.map(normW);
+  const c=A.find(x=>lev(x,a)<=2&&x.length>=5);return c?["ortografia: «"+a+"» → "+c]:["non è la parola che serve qui"];}
+function diagTense(v,keys){const a=norm(v),K=keys.map(norm),k=K[0],m=[];if(!a)return ["non hai scritto niente"];
+  const isPP=/^had\b/.test(k),isPC=/^(was|were)\b.*ing$/.test(k),isPS=!isPP&&!isPC;
+  const aPP=/\bhad\b/.test(a),aPC=/^(was|were)\b.*ing$/.test(a);
+  if(/^(have|has)\b/.test(a))m.push("in un racconto al passato serve had, non have / has");
+  if(isPP){
+    if(/^(was|were) (?!.*ing$)/.test(a))m.push("l'ausiliare del past perfect è sempre had, non was / were");
+    else if(aPC)m.push("non era in corso: era già successo prima → had + participio");
+    else if(!aPP&&!m.length)m.push("era già successo prima di quel momento: serve il past perfect (had + participio), non il past simple");
+    else if(aPP){
+      if(a.split(" ").slice().sort().join(" ")===k.split(" ").slice().sort().join(" "))m.push("already, never, ever e not vanno subito dopo had");
+      else if(new RegExp("\\b("+PS_AS_PP+")$").test(a)||a.split(" ").pop()!==k.split(" ").pop())m.push("had c'è, ma dopo serve il participio passato (la terza forma): "+k.split(" ").pop());
+      else wordsDiff(a,k,m);}
+  } else if(isPC){
+    if(aPP)m.push("non era già successo: era in corso in quel momento → was / were + -ing");
+    else if(aPC){ if(a.split(" ")[0]!==k.split(" ")[0])m.push("attento al soggetto: "+k.split(" ")[0]+", non "+a.split(" ")[0]); else if(a.split(" ").slice().sort().join(" ")===k.split(" ").slice().sort().join(" "))m.push("still va dopo was / were"); else m.push("ortografia della forma in -ing: "+k.split(" ").pop()); }
+    else if(/^(was|were)\b/.test(a))m.push("dopo was / were serve la forma in -ing: "+k.split(" ").pop());
+    else if(/ing$/.test(a))m.push("manca was / were davanti alla forma in -ing");
+    else m.push("è la scena, un'azione in corso: serve il past continuous (was / were + -ing), non il past simple");
+  } else {
+    if(aPC)m.push("non è un'azione in corso: è un fatto del racconto, oppure un verbo di stato → past simple");
+    else if(aPP)m.push("non è successo prima: è il fatto successivo del racconto → past simple");
+    else if(/^did not \w+(ed)$/.test(a)||new RegExp("^did not ("+PS_AS_PP+"|got|was|were|had)$").test(a))m.push("dopo didn't va la forma base: "+k);
+    else if(/^(was|were) not\b/.test(a)&&/^did not/.test(k))m.push("la negativa del past simple si fa con didn't + forma base");
+    else if(/^did not/.test(k)&&!/not/.test(a))m.push("qui il verbo è negativo: didn't + forma base");
+    else if(!m.length)m.push("forma del past simple sbagliata: "+k+(/ed$/.test(a)&&!/ed$/.test(k)?" (è un verbo irregolare)":""));
+  }
+  return m;}
+function diagPP(v,it,c1,c2){const a=normC(v),A=a.replace(/,/g,""),m=[];if(!a)return ["non hai scritto niente"];
+  const model=normC(it.model.replace(/\s*\([^)]*\)/g,"")).replace(/,/g,"");
+  const kw=(it.q.match(/\(([^)]+)\)\s*$/)||[])[1];
+  if(kw&&!norm(A).includes(norm(kw)))m.push("devi usare le parole tra parentesi: "+kw);
+  if(!c1){
+    if(!/\bhad\b/.test(A.replace(/\bhad to\b/g,"")))m.push("non c'è il past perfect: il fatto che è successo prima vuole had + participio");
+    else if(new RegExp("\\bhad (already |just |never |ever |not )?("+PS_AS_PP+")\\b").test(A))m.push("dopo had serve il participio passato (la terza forma), non il past simple");
+    else m.push("il past perfect non è al posto giusto o non è scritto bene: va nel fatto che è successo prima");
+    if(/\b(was|were) (already |just |never )?(gone|left|begun|started|closed|finished|eaten|stolen|fallen|washed|saved|set|scored|stopped|explained|slept|spoken|used|fed|snowed)\b/.test(A))m.push("l'ausiliare del past perfect è sempre had, non was / were");
+    if(/\bhad not\b/.test(model)&&/\bdid not\b/.test(A))m.push("la causa viene prima: hadn't + participio, non didn't");
+    if(/first time/.test(model)&&/first time/.test(A)&&!/first time (that )?[a-z ]*?\bhad\b/.test(A))m.push("dopo It was the first time serve sempre il past perfect");
+  }
+  if(/\b(have|has) (already |just |never |not )?\w+(ed|en)\b/.test(A))m.push("in un racconto al passato serve had, non have / has");
+  if(!c2&&c1)m.push("il past perfect è giusto: controlla il resto della frase");
+  if(!c2&&m.length<2)wordsDiff(A,model,m);
+  if(!m.length)wordsDiff(A,model,m);
+  return m;}
+function diagRel(v,it,c1,c2){const a=normC(v),m=[];if(!a)return ["non hai scritto niente"];
+  const mod=normC(it.model),A=a.replace(/,/g,""),M=mod.replace(/,/g,"");
+  const start=norm((it.q.split("→")[1]||"").trim());
+  const PR=/\b(who|which|whose|where|when|whom|that)\b/;
+  const nc=(a.match(/,/g)||[]).length,nm=(mod.match(/,/g)||[]).length;
+  if(start&&!norm(a).startsWith(start))m.push("devi cominciare con le parole date: "+(it.q.split("→")[1]||"").trim());
+  if(/\bthat\b/.test(A)&&!/\bthat\b/.test(M))m.push("in questo esercizio THAT non si usa");
+  if(nm===2&&nc===0)m.push("è un'informazione in più su qualcuno o qualcosa di già identificato: va fra due virgole");
+  else if(nm===2&&nc===1)m.push("manca una virgola: l'informazione in più va fra due virgole, una prima e una dopo");
+  else if(nm===0&&nc>0)m.push("la relativa serve a dire quale: niente virgole");
+  const pm=(M.match(PR)||[])[1],pa=(A.match(PR)||[])[1];
+  if(!pm&&pa&&pa!=="that")m.push("qui il pronome si può togliere (dopo c'è un altro soggetto), quindi va tolto");
+  if(!pm&&/\b(with|to|for|in|at|about) (whom|which|who)\b/.test(A))m.push("togli il pronome e lascia la preposizione in fondo, dopo il verbo");
+  if(pm&&!pa)m.push("qui il pronome non si può togliere: "+pm);
+  if(pm&&pa&&pa!==pm&&pa!=="that")m.push("pronome sbagliato: who per le persone, which per le cose, whose per his / her / its, where per there, when per then. Qui serve "+pm);
+  if(/\bwhose (his|her|its|their)\b/.test(A))m.push("whose sostituisce già his / her / its: non si ripete");
+  const lo=["it","him","her","them","there","then","he","she","they"].filter(w=>new RegExp("\\b"+w+"\\b").test(A)&&!new RegExp("\\b"+w+"\\b").test(M));
+  if(lo.length)m.push("«"+lo.join("», «")+"» va tolto: al suo posto c'è già il relativo");
+  if(!m.length)wordsDiff(A,M,m);
+  if(!m.length)m.push("controlla la frase parola per parola con la soluzione");
+  return m;}
+const whatHtml=m=>'<span class="what"><b>Cosa non va:</b> '+esc(m.join(" · "))+'.</span>';
 
 /* ================= STRUTTURA ================= */
 const EX=[];
@@ -235,20 +311,20 @@ function grade(e,vals){
 }
 function check(id,silent){
   const e=byId(id),sec=document.getElementById(id);let tot=0;
-  sec.querySelectorAll(".sol,.why,.typo").forEach(s=>s.remove());
+  sec.querySelectorAll(".sol,.why,.typo,.what").forEach(s=>s.remove());
   const fields=[...sec.querySelectorAll("input.gap,textarea")];const g=grade(e,fields.map(f=>f.value));
   if(e.type==="word"){
     fields.forEach((x,i)=>{const ok=g[i];if(ok)tot++;x.classList.add(ok?"ok":"no");
       if(ok===2){const t=document.createElement("span");t.className="typo";t.textContent="✏️ Attenzione all'ortografia: "+e.items[i][1][0];x.after(t);}
-      if(!ok){const s=showSol(x,e.items[i][1][0]);addWhy(s,e.items[i][2]);}});
+      if(!ok){const s=showSol(x,e.items[i][1][0]);s.insertAdjacentHTML("beforebegin",whatHtml(diagWord(x.value,e.items[i][1])));addWhy(s,e.items[i][2]);}});
   } else if(e.type==="story"){
     const wl=sec.querySelector(".whylist");wl.innerHTML="";
     fields.forEach((x,i)=>{const ok=g[i];if(ok)tot++;x.classList.add(ok?"ok":"no");
       if(!ok){showSol(x,e.keys[i][0].replace(/\bdid not\b/,"didn't").replace(/\bhad not\b/,"hadn't"),true);
-        const w=document.createElement("span");w.className="why";w.innerHTML="<b>("+(i+1)+")</b> "+esc(e.why[i]);wl.appendChild(w);}});
+        const w=document.createElement("span");w.className="why";w.innerHTML="<b>("+(i+1)+")</b> "+whatHtml(diagTense(x.value,e.keys[i])).replace('class="what"','class="what in"')+" "+esc(e.why[i]);wl.appendChild(w);}});
   } else {
     fields.forEach((ta,i)=>{const it=e.items[i],c1=g[i][0],c2=g[i][1],p=c1+c2;tot+=p;
-      markBox(ta,p,2,`<b>${p} / 2</b> · ${esc(e.part.labels[0])} ${c1?"✓":"✗"} · ${esc(e.part.labels[1])} ${c2?"✓":"✗"}`+(p<2?`<br><b>Soluzione:</b> ${esc(it.model)}<span class="why">Perché: ${esc(it.why)}</span>`:""));});
+      markBox(ta,p,2,`<b>${p} / 2</b> · ${esc(e.part.labels[0])} ${c1?"✓":"✗"} · ${esc(e.part.labels[1])} ${c2?"✓":"✗"}`+(p<2?`${whatHtml(e.part.id==="rel"?diagRel(ta.value,it,c1,c2):diagPP(ta.value,it,c1,c2))}<b>Soluzione:</b> ${esc(it.model)}<span class="why">Perché: ${esc(it.why)}</span>`:""));});
   }
   fields.forEach(x=>x.disabled=true);
   const sc=document.getElementById("sc-"+id);sc.textContent=fmt(tot)+" / "+e.max;sc.classList.add("got");
