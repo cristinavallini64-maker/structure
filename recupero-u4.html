@@ -146,6 +146,7 @@ details.ex .body{padding:14px 18px 16px;}
     Qui trovi <b>gli stessi esercizi della verifica</b>, nello stesso ordine e con le stesse consegne, ma con frasi nuove. Ogni esercizio lo vedi <b>tutto intero</b>, come sul foglio: fallo tutto senza guardare gli appunti, poi premi «Correggi».
     Sotto ogni errore trovi la soluzione e il <b>perché</b>: leggilo, è la parte che ti serve. Poi passa all'esercizio successivo dello stesso tipo e controlla se adesso ti viene giusto.
     Per ogni tipo ci sono più esercizi: <b>falli tutti</b>, anche in giorni diversi (le risposte restano salvate su questo dispositivo).
+    In fondo trovi anche il <b>writing</b>: tre racconti da scrivere, con la checklist per rileggerli e un esempio svolto.
   </div>
   <nav class="nav" id="nav"></nav>
   <div id="parts"></div>
@@ -405,6 +406,59 @@ if(typeof document!=="undefined"){
   },true));
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("main")&&!inField(e.target))e.preventDefault();},true);
   document.addEventListener("selectstart",e=>{if(e.target.closest&&e.target.closest("main")&&!inField(e.target))e.preventDefault();},true);
+})();
+</script>
+<script>
+/* ===== WRITING con checklist (senza punteggio) ===== */
+const WR={key:"recupero-u4-writing-v1",min:100,max:120,
+ tasks:[
+  {t:"Write a story (100–120 words) that begins with this sentence: When we arrived at the station, the last train had already left.",
+   m:["When we arrived at the station, the last train had already left. It was eleven o'clock and it was raining. My friend Luca, who had lost his phone that afternoon, was looking at the timetable, while I was trying to call my father. He didn't answer: he had gone to bed early.","We were sitting on a bench when an old man who was cleaning the platform came up to us. He had seen us from his office. He told us that a night bus, which stopped behind the station, left at midnight. We ran there and caught it. At one o'clock we were finally home, tired but happy. I never forgot that man."]},
+  {t:"Write a story (100–120 words) that begins with this sentence: I had never seen the man who was sitting in my seat.",
+   m:["I had never seen the man who was sitting in my seat. The train was leaving Verona and all the other seats were taken. I showed him my ticket, but he didn't move. He was reading a letter and he looked very sad.","After a few minutes he explained that he had just received bad news: his brother, who lived in Rome, had had an accident. He was travelling to the hospital and he hadn't had time to book a seat. I felt sorry for him, so I stood near the door for the whole journey. When I got off, he thanked me and gave me a book which he had written himself."]},
+  {t:"Write a story (100–120 words) that begins with this sentence: Marta was walking home from school when she found a phone on the pavement.",
+   m:["Marta was walking home from school when she found a phone on the pavement. Somebody had dropped it a few minutes before, because the screen was still on. While she was looking at it, the phone rang. A woman, whose voice was shaking, said that she had lost it while she was running for the bus.","Marta waited outside the baker's, where the woman had bought some bread that morning. Ten minutes later the woman arrived: she had run all the way. She wanted to give Marta some money, but Marta didn't take it. The next day Marta found a cake which the woman had left at the school for her."]}],
+ check:[
+  ["Contenuto",["Il racconto comincia <b>con la frase data</b>, copiata senza errori.","Ho scritto fra 100 e 120 parole.","La storia ha un inizio, uno sviluppo e <b>una fine</b>."]],
+  ["Tempi narrativi",["Le azioni una dopo l'altra sono al <b>Past simple</b>.","La scena e le azioni in corso sono al <b>Past continuous</b> (was / were + -ing).","Quello che era successo <b>prima</b> è al <b>Past perfect</b> (had + participio).","Ho controllato i <b>verbi irregolari</b> uno per uno."]],
+  ["Organizzazione",["Gli eventi sono <b>in ordine</b> e si capisce che cosa succede.","Ho collegato le frasi (when, while, then, suddenly, because, so…).","C'è almeno una <b>frase relativa</b>, con le virgole se servono."]],
+  ["Lessico e forma",["Ho usato parole varie, non sempre said, went, nice.","Ho messo i punti e le maiuscole; non ci sono parole italiane."]]]};
+(function(){
+  if(typeof document==="undefined")return;
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  let st={};try{st=JSON.parse(localStorage.getItem(WR.key))||{};}catch(e){}
+  const save=()=>{try{localStorage.setItem(WR.key,JSON.stringify(st));}catch(e){}};
+  const N=document.querySelectorAll("#parts .part").length+1;
+  const box=document.createElement("div");box.className="part";box.id="writing";
+  box.innerHTML=`<div class="part-h"><div class="part-n">${N} · Writing</div><div class="part-like">come l'esercizio 5 della verifica</div></div>
+    <div class="rulebox">Qui <b>non c'è punteggio</b>. Scegli una traccia e scrivi <b>${WR.min}–${WR.max} parole</b> senza guardare gli appunti. Quando premi «Ho finito» compaiono le <b>checklist</b> per rileggere il tuo testo e un <b>esempio svolto</b> da confrontare con il tuo: l'esempio non è l'unica risposta possibile.</div>`+
+    WR.tasks.map((k,i)=>`<details class="ex" id="wr${i}"><summary><span class="st">Traccia ${i+1} di ${WR.tasks.length}<small>Writing</small></span><span class="ex-score" id="sc-wr${i}">da fare</span></summary><div class="body">
+      <p class="ex-title">${esc(k.t)}</p>
+      <textarea rows="9" data-w="${i}" spellcheck="false" autocapitalize="sentences" autocorrect="off"></textarea>
+      <div class="wcount" id="wc${i}" style="font-size:13px;font-weight:700;color:var(--mut);margin-top:4px">0 parole</div>
+      <div class="btns"><button class="btn main" data-done="${i}">Ho finito: rileggo</button></div>
+      <div id="wfb${i}" style="display:none">
+        <div class="verdict" style="background:#fff7d6;color:#3a3320;font-weight:500"><b>Checklist: rileggi il tuo testo e spunta quello che hai controllato.</b> <span id="wck${i}" style="font-weight:700"></span>${WR.check.map((c,a)=>`<div style="margin-top:10px"><b>${c[0]}</b>${c[1].map((q,z)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin-top:5px;cursor:pointer"><input type="checkbox" data-ck="${i}" data-id="${a}_${z}" style="margin-top:4px;width:18px;height:18px;flex:none"><span>${q}</span></label>`).join("")}</div>`).join("")}</div>
+        <div class="verdict" style="background:#e9f3ee;color:#1f3a2c;font-weight:500"><b>Esempio svolto</b> (confrontalo con il tuo, non copiarlo):${k.m.map(p=>`<div style="margin-top:6px">${esc(p)}</div>`).join("")}</div>
+      </div></div></details>`).join("");
+  document.getElementById("parts").after(box);
+  const nav=document.getElementById("nav");if(nav){const a=document.createElement("a");a.href="#writing";a.innerHTML=`${N} · Writing<span></span>`;nav.appendChild(a);}
+  const words=v=>(v.match(/[A-Za-z’'-]+/g)||[]).length;
+  const count=i=>{const ta=box.querySelector(`textarea[data-w="${i}"]`),n=words(ta.value),e=document.getElementById("wc"+i);
+    e.textContent=n+" parole"+(n&&n<WR.min?" · ne servono almeno "+WR.min:n>WR.max+15?" · troppo lungo":"");e.style.color=n>=WR.min&&n<=WR.max+15?"#1f8a4c":"var(--mut)";return n;};
+  const show=i=>{document.getElementById("wfb"+i).style.display="block";document.getElementById("sc-wr"+i).textContent="fatto ✓";};
+  WR.tasks.forEach((k,i)=>{const ta=box.querySelector(`textarea[data-w="${i}"]`);
+    if(st["t"+i])ta.value=st["t"+i];count(i);if(st["d"+i])show(i);
+    const cks=[...box.querySelectorAll(`input[data-ck="${i}"]`)],upd=()=>{document.getElementById("wck"+i).textContent="· "+cks.filter(c=>c.checked).length+" di "+cks.length;};
+    cks.forEach(c=>{c.checked=!!(st["c"+i]||{})[c.dataset.id];c.addEventListener("change",()=>{st["c"+i]=st["c"+i]||{};st["c"+i][c.dataset.id]=c.checked;save();upd();});});upd();
+    ta.addEventListener("input",()=>{st["t"+i]=ta.value;save();count(i);});});
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-done]");if(!b)return;const i=+b.dataset.done,n=count(i);
+    const note=b.parentElement.querySelector(".wnote")||b.parentElement.appendChild(Object.assign(document.createElement("div"),{className:"wnote"}));
+    note.style.cssText="font-size:14px;font-weight:700;color:#c0392b;margin-top:6px;width:100%";
+    if(n<50){note.textContent="✋ Prima scrivi il tuo testo: l'esempio serve per confrontare, non per copiare.";return;}
+    note.textContent="";show(i);if(!st["d"+i]){st["d"+i]=1;save();try{if(window.EFTrack)EFTrack.event("writing:Recupero Unit 4 – traccia "+(i+1)+" (parole)",n);}catch(x){}}});
+  /* «Azzera tutto» cancella anche i writing */
+  const oldAzzera=window.azzera;if(typeof oldAzzera==="function")window.azzera=function(b){if(b.dataset.armed==="1"){try{localStorage.removeItem(WR.key);}catch(x){}}return oldAzzera(b);};
 })();
 </script>
 </body>
