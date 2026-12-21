@@ -1354,8 +1354,10 @@ function creaMotore(UNIT) {
   async function chiamaMistral(env, system, user, tool) {
     const key = typeof env.MISTRAL_API_KEY === "string" ? env.MISTRAL_API_KEY.trim() : "";
     if (!key) return null;
-    const modello = (env.MISTRAL_MODEL && String(env.MISTRAL_MODEL).trim()) || "mistral-large-latest";
-    for (let giro = 0; giro < 2; giro++) {
+    const modelli = [(env.MISTRAL_MODEL && String(env.MISTRAL_MODEL).trim()) || "mistral-large-latest", "mistral-medium-latest", "mistral-small-latest"].filter((x, i, a) => a.indexOf(x) === i);
+    const errori = [];
+    for (let giro = 0; giro < modelli.length + 1; giro++) {
+      const modello = modelli[Math.min(giro, modelli.length - 1)];
       if (restante() < 3000) break;
       const t0 = Date.now();
       try {
@@ -1371,7 +1373,12 @@ function creaMotore(UNIT) {
           })
         });
         if (res.status === 429) { diag.push({ mistral: "occupato (429)", ms: Date.now() - t0 }); await pausa(1100); continue; }
-        if (!res.ok) { ultimoErrore = `Mistral ${res.status}: ${(await res.text().catch(() => "")).slice(0, 150)}`; diag.push({ mistral: ultimoErrore }); return null; }
+        if (!res.ok) {
+          const t = `Mistral ${modello} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 150)}`;
+          errori.push(t); ultimoErrore = errori.join(" | "); diag.push({ mistral: t });
+          if (res.status === 401) return null; // chiave sbagliata: inutile provare altri modelli
+          continue;
+        }
         const d = await res.json();
         const tc = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.tool_calls && d.choices[0].message.tool_calls[0];
         if (!tc || !tc.function) { ultimoErrore = "risposta di Mistral non utilizzabile"; diag.push({ mistral: ultimoErrore }); return null; }
