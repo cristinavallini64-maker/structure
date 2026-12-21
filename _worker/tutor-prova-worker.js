@@ -1404,7 +1404,7 @@ function creaMotore(UNIT) {
           headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           signal: AbortSignal.timeout(Math.max(2000, Math.min(25000, restante() - 1000))),
           body: JSON.stringify({
-            model: modello, max_tokens: 1200, temperature: 0.5,
+            model: modello, max_tokens: 1200,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
             messages: [{ role: "user", content: user }],
             tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema }],
