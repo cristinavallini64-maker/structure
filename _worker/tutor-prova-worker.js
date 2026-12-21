@@ -1388,7 +1388,7 @@ function creaMotore(UNIT) {
     if (m) return m;
     const tutte = chiavi(env);
     if (!tutte.length) {
-      ultimoErrore = "nessuna chiave Gemini nel Worker";
+      ultimoErrore = (typeof env.MISTRAL_API_KEY === "string" && env.MISTRAL_API_KEY.trim()) ? (ultimoErrore || "Mistral non ha risposto") : "chiave MISTRAL_API_KEY non trovata nel Worker";
       return null;
     }
     const inizio = Math.floor(Math.random() * tutte.length);
