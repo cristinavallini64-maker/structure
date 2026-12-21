@@ -1,5 +1,5 @@
 // ============================================================
-// WORKER tutor-prova (PROVA con Mistral, copia di tutor1) — TUTOR "STUDIA" · MOTORE UNICO PER TUTTE LE UNITÀ
+// WORKER tutor-prova (PROVA con Claude Haiku, copia di tutor1) — TUTOR "STUDIA" · MOTORE UNICO PER TUTTE LE UNITÀ
 //
 // Ogni argomento ha due fasi.
 // 1. SCOPRI: una mini-storia e domande una alla volta (che cosa fa la
@@ -1390,12 +1390,49 @@ function creaMotore(UNIT) {
     return null;
   }
 
+  // PROVA: se nel Worker c'è la chiave ANTHROPIC_API_KEY si usa Claude Haiku per primo
+  async function chiamaClaude(env, system, user, tool) {
+    const key = typeof env.ANTHROPIC_API_KEY === "string" ? env.ANTHROPIC_API_KEY.trim() : "";
+    if (!key) return null;
+    const modello = (env.CLAUDE_MODEL && String(env.CLAUDE_MODEL).trim()) || "claude-haiku-5-5";
+    for (let giro = 0; giro < 2; giro++) {
+      if (restante() < 3000) break;
+      const t0 = Date.now();
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          signal: AbortSignal.timeout(Math.max(2000, Math.min(25000, restante() - 1000))),
+          body: JSON.stringify({
+            model: modello, max_tokens: 1200, temperature: 0.5,
+            system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+            messages: [{ role: "user", content: user }],
+            tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema }],
+            tool_choice: { type: "tool", name: tool.name }
+          })
+        });
+        if (res.status === 429 || res.status === 529) { diag.push({ claude: `occupato (${res.status})`, ms: Date.now() - t0 }); await pausa(1200); continue; }
+        if (!res.ok) { ultimoErrore = `Claude ${modello} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`; diag.push({ claude: ultimoErrore }); return null; }
+        const d = await res.json();
+        const blocco = (d.content || []).find(b => b.type === "tool_use");
+        if (!blocco || !blocco.input) { ultimoErrore = "risposta di Claude non utilizzabile"; diag.push({ claude: ultimoErrore }); return null; }
+        diag.push({ modello, ms: Date.now() - t0 });
+        return blocco.input;
+      } catch (e) { ultimoErrore = `collegamento a Claude fallito: ${String(e && e.message || e).slice(0, 120)}`; diag.push({ claude: ultimoErrore }); return null; }
+    }
+    return null;
+  }
+
   async function chiamaRaw(env, system, user, tool) {
+    const c = await chiamaClaude(env, system, user, tool);
+    if (c) return c;
+    const erroreClaude = ultimoErrore;
     const m = await chiamaMistral(env, system, user, tool);
     if (m) return m;
     const tutte = chiavi(env);
     if (!tutte.length) {
-      ultimoErrore = (typeof env.MISTRAL_API_KEY === "string" && env.MISTRAL_API_KEY.trim()) ? (ultimoErrore || "Mistral non ha risposto") : "chiave MISTRAL_API_KEY non trovata nel Worker";
+      if (typeof env.ANTHROPIC_API_KEY === "string" && env.ANTHROPIC_API_KEY.trim()) ultimoErrore = erroreClaude || "Claude non ha risposto";
+      else ultimoErrore = (typeof env.MISTRAL_API_KEY === "string" && env.MISTRAL_API_KEY.trim()) ? (ultimoErrore || "Mistral non ha risposto") : "nessuna chiave (ANTHROPIC_API_KEY) nel Worker";
       return null;
     }
     const inizio = Math.floor(Math.random() * tutte.length);

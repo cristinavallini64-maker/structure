@@ -77,7 +77,7 @@ async function carica(){
     for(; i < h.length; i++){ if(h[i]==="{") d++; if(h[i]==="}"){ d--; if(!d) break; } }
     UNITA = JSON.parse(h.slice(s, i + 1));
   }catch(e){ $("nota").textContent = "Non riesco a caricare i contenuti dell'unità."; return; }
-  $("titolo").textContent = `Unit ${u}`; document.title = `PROVA Mistral · Unit ${u}`;
+  $("titolo").textContent = `Unit ${u}`; document.title = `PROVA tutor · Unit ${u}`;
   UNITA.topics.forEach((t, k) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = t.title;
     b.onclick = () => inizia(k, b); $("argomenti").appendChild(b);
