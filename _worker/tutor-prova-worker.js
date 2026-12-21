@@ -2495,6 +2495,36 @@ Studente: had
 Insegnante: Giusto. Allora riscrivi tutto lo spazio:
 When Luca got to the cinema, the film ___ (already / start), so he missed the beginning.`;
 
+  // PIANI DI LEZIONE scritti a mano, argomento per argomento: l'apertura è fissa (arriva subito, senza chiamare l'IA)
+  // e il piano dice all'IA quale strada usare per ogni punto, con le frasi e le risposte attese.
+  const PIANI = {
+    "Past perfect simple": {
+      apertura: "Martina va alla festa di compleanno di Leo.\n«When Martina got to the party, Leo had opened his presents.»\nMartina ha visto Leo aprire i regali?",
+      piano: `1. (coppia di frasi) La frase A è quella dell'apertura; risposta attesa: no. Poi: «Adesso cambia una cosa sola: When Martina got to the party, Leo opened his presents.» e la STESSA domanda (attesa: sì). Poi le due frasi insieme: «Quali parole hanno cambiato la storia?» (attesa: had opened / had).
+2. (uso) Due frasi da completare, una alla volta, del tipo «When … arrived, … ___ (already / leave)»: una con verbo regolare, una con irregolare (attese: had + participio, anche 'd).
+3. (smontaggio: negativa e domanda) Mostra «Leo hadn't opened the last present.» e chiedi: «Per dire che NON era successo, che cosa è cambiato rispetto a had opened?» (attesa: hadn't / had not). Poi mostra «Had Leo opened the presents?» e chiedi: «Per fare la domanda, che cosa si è spostato?» (attesa: had è andato davanti). Poi una frase negativa e una domanda da completare.
+4. (uso con because, never, just) Frasi da completare in cui la causa viene prima: «Sara was tired because she ___ (not / sleep) well.», «I didn't recognise him: I ___ (never / see) him before.»
+5. (coppia di frasi, when) «When I saw them, they stopped talking.» / «When I saw them, they had stopped talking.» Domanda-spia: «Ho fatto in tempo a sentire qualche parola?» (con stopped: sì, smettono quando arrivo; con had stopped: no, era già silenzio).
+6. (quando NON serve) Mostra «He finished the chapter and turned off the lamp.» e chiedi: «Qui i fatti sono due, uno dopo l'altro. Had c'è?» (attesa: no). Poi: «Da che cosa capisci lo stesso qual è il primo?» (attesa: sono raccontati in ordine). Poi frasi miste: in alcune serve had + participio, in altre il past simple.`
+    },
+    "First conditional: will, may, might": {
+      apertura: "Sabato Marco vuole andare al mare con gli amici, ma il tempo è incerto.\n«If it rains on Saturday, we'll go to the museum.»\nIn italiano diremmo «se pioverà». In inglese, dopo if, che parola c'è al posto di «pioverà»?",
+      piano: `1. (osservazione) Attesa alla domanda di apertura: rains. Poi: «Giusto: rains, senza will, anche se sabato deve ancora venire. E will, in questa frase, dov'è?» (attesa: we'll go / nell'altra metà). Poi una seconda frase: «If Marco misses the bus, he'll be late.» «Succede la stessa cosa?» (attesa: sì, dopo if niente will, will è nell'altra parte). Fissa quello che ha visto in mezza riga con le sue parole.
+2. (uso) Frasi da completare, una alla volta: lo spazio dopo if («If it ___ (be) sunny tomorrow, we'll go to the beach.» → is); lo spazio nella conseguenza («If you don't hurry, you ___ (miss) the train.» → will miss / 'll miss); una negativa (won't / doesn't).
+3. (coppia di frasi: may, might) «If it rains, we'll go to the museum.» / «If it rains, we might go to the museum.» Domanda-spia: «Se piove, il museo è sicuro?» (con we'll: sì; con might: no, forse). Poi: «Quale parola ha tolto la sicurezza?» (might). Poi di' in mezza riga che may vuol dire lo stesso, e una frase da completare con una scena in cui la cosa non è sicura («…, but I'm not sure.»; risposte: might + base, may + base).
+4. (smontaggio: domanda e virgola) Mostra «Will you help me if I get stuck?» e chiedi: «Per fare la domanda, che cosa si è spostato?» (attesa: will davanti). Poi mostra insieme «If it rains, we'll go to the museum.» e «We'll go to the museum if it rains.» e chiedi: «Nella scrittura, che cosa è sparito nella seconda?» (attesa: la virgola). Poi una domanda da completare.
+5. (osservazione: probably, can) Mostra «We'll probably walk.» / «We probably won't drive.» e chiedi: «Dov'è probably nella prima? E nella seconda?» una frase alla volta (attese: dopo will; prima di won't). Poi mostra «If I finish early, I'll be able to come.» e chiedi: «In italiano diremmo "potrò venire". Quali parole inglesi fanno il lavoro di "potrò"?» (attesa: will be able to). Poi frasi miste.`
+    },
+    "When, as soon as, until, as long as": {
+      apertura: "Fuori piove e Marco aspetta in casa.\n«Marco won't go out until it stops raining.»\nIn italiano diremmo «finché non smetterà». In inglese, dopo until, che parola c'è al posto di «smetterà»?",
+      piano: `1. (osservazione: niente will) Attesa alla domanda di apertura: stops. Poi: «Giusto: stops, senza will. E will, in questa frase, dov'è?» (attesa: won't go / nell'altra metà). Poi: «As soon as I arrive, I'll call you.» «Succede la stessa cosa?» (attesa: sì, arrive senza will). Fissa in mezza riga con le sue parole.
+2. (osservazione: until senza negazione) Torna alla frase di Marco: «In italiano diciamo "finché NON smetterà". In inglese, dopo until, c'è un not?» (attesa: no). Poi frasi da completare: «We'll wait here until the bus ___ (come).» (comes), e una con as soon as.
+3. (coppia di frasi: when / if) «When Luca comes, we'll start.» / «If Luca comes, we'll start.» Domanda-spia: «Luca viene di sicuro?» (con when: sì; con if: non si sa). Poi: «Quale parola ha messo il dubbio?» (if).
+4. (as soon as) «As soon as the shop opens, we'll buy the tickets.» «Quanto tempo passa fra l'apertura del negozio e i biglietti?» (attesa: niente, subito).
+5. (as long as, due significati) «I'll stay as long as you need me.» «Fino a quando resto?» (attesa: finché hai bisogno di me). Poi «You can borrow my bike as long as you bring it back tonight.» «A che patto ti presto la bici?» (attesa: se la riporti stasera). Poi frasi miste da completare, con il verbo dopo la congiunzione o nell'altra metà.`
+    }
+  };
+
   function materialeArgomento(t) {
     const tp = UNIT.topics[t];
     const altri = UNIT.topics.map((x, i) => i === t ? "" : `${x.title}:\n${x.points.map(p => `- ${p.titolo}: ${p.regola}`).join("\n")}`).filter(Boolean).join("\n\n");
@@ -2512,7 +2542,10 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
   </come_costruire_le_frasi_da_completare>` : ""}
   <in_breve>
   ${tp.scoperta.sintesi.join("\n")}
-  </in_breve>
+  </in_breve>${PIANI[tp.title] ? `
+  <piano_della_lezione (scritto dall'insegnante titolare: SEGUILO punto per punto, nell'ordine. Per ogni domanda hai la risposta attesa: se lo studente la dà, anche con parole sue, vai avanti; se no reagisci come dice il metodo, senza dire la risposta. La lezione è cominciata con questa apertura: «${PIANI[tp.title].apertura.replace(/\n/g, " ")}». Finite le frasi del piano, le altre frasi da completare le inventi tu, dello stesso tipo)>
+  ${PIANI[tp.title].piano}
+  </piano_della_lezione>` : ""}
   <frasi_di_esempio_che_puoi_usare (solo le frasi inglesi; la riga in italiano la scrivi tu e NON racconta che cosa succede)>
   ${esempi}
   </frasi_di_esempio_che_puoi_usare>
@@ -2619,6 +2652,7 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
         ? "NOTA DEL PROGRAMMA: la risposta dello studente è GIUSTA (coincide con una delle risposte giuste che avevi previsto). Confermalo con chiarezza («Esatto»), senza dire che è sbagliata."
         : `NOTA DEL PROGRAMMA: il messaggio dello studente non coincide con le risposte che avevi previsto (${prima.risposte.join(" / ")}). Se è un tentativo di risposta, controlla con attenzione se è comunque corretta in questa frase prima di dire che è sbagliata: se è corretta, diglielo.`;
     }
+    if (!msgs.length && PIANI[UNIT.topics[t].title]) return { messaggio: PIANI[UNIT.topics[t].title].apertura, risposte: [] };
     const dialogo = msgs.length ? msgs.map(m => `${m.chi}: ${m.testo}`).join("\n\n") : "(la lezione non è ancora cominciata)";
     const user = `${materialeArgomento(t)}
 
@@ -2646,6 +2680,13 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
         const qq = rr.slice(0, kk).map(r => /\?\s*[»"”]?\s*$/.test(r.trim())).lastIndexOf(true);
         if (qq >= 0) { diag.push({ doppia_richiesta: rr[kk].slice(0, 120) }); a = { ...a, messaggio: rr.slice(0, qq + 1).join("\n").trim(), risposte: [] }; }
       }
+    }
+    // una domanda con le alternative dentro («… o …?») è un suggerimento: si fa riscrivere una volta
+    const conAlternative = m => { const q = (String(m || "").match(/[^.!?:»«"\n]*\?\s*$/) || [""])[0]; return !/___/.test(q) && /\s(o|oppure)\s/i.test(q); };
+    if (a && conAlternative(a.messaggio) && restante() > 10000) {
+      diag.push({ alternative: String(a.messaggio).slice(-160) });
+      const a3 = await chiamaRaw(env, METODO_SPIEGA, `${user}\n\nATTENZIONE: hai scritto questo messaggio: «${String(a.messaggio).replace(/\n/g, " ")}». La domanda finale offre delle alternative («… o …?»): è vietato, è un suggerimento. Riscrivi il messaggio con una domanda aperta, senza alternative.`, TOOL_SPIEGA);
+      if (a3 && typeof a3.messaggio === "string" && a3.messaggio.trim()) a = a3;
     }
     if (giusta && a && smentisce(a.messaggio) && restante() > 12000) {
       diag.push({ smentita: String(a.messaggio).slice(0, 200) });
