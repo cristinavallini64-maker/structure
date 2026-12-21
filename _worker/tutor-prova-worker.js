@@ -79,6 +79,8 @@ function normalizzaUnita(u) {
     return {
       title: testo(t && t.title, 80),
       tempi: testo(t && t.tempi, 300),
+      apertura: testo(t && t.apertura, 700),
+      piano: testo(t && t.piano, 6000),
       vietate: compila(t && t.vietate),
       scoperta: {
         storia: testo(sc.storia, 300),
@@ -2531,6 +2533,8 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
     }
   };
 
+  // il piano di lezione arriva dalla pagina (studia-piani.json); quelli scritti qui sotto sono solo di riserva
+  const pianoDi = tp => (tp && tp.piano && tp.apertura) ? { apertura: tp.apertura, piano: tp.piano } : (PIANI[tp && tp.title] || null);
   function materialeArgomento(t) {
     const tp = UNIT.topics[t];
     const altri = UNIT.topics.map((x, i) => i === t ? "" : `${x.title}:\n${x.points.map(p => `- ${p.titolo}: ${p.regola}`).join("\n")}`).filter(Boolean).join("\n\n");
@@ -2548,9 +2552,9 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
   </come_costruire_le_frasi_da_completare>` : ""}
   <in_breve>
   ${tp.scoperta.sintesi.join("\n")}
-  </in_breve>${PIANI[tp.title] ? `
-  <piano_della_lezione (scritto dall'insegnante titolare: SEGUILO punto per punto, nell'ordine. Per ogni domanda hai la risposta attesa: se lo studente la dà, anche con parole sue, vai avanti; se no reagisci come dice il metodo, senza dire la risposta. La lezione è cominciata con questa apertura: «${PIANI[tp.title].apertura.replace(/\n/g, " ")}». Finite le frasi del piano, le altre frasi da completare le inventi tu, dello stesso tipo)>
-  ${PIANI[tp.title].piano}
+  </in_breve>${pianoDi(tp) ? `
+  <piano_della_lezione (scritto dall'insegnante titolare: SEGUILO punto per punto, nell'ordine. Per ogni domanda hai la risposta attesa: se lo studente la dà, anche con parole sue, vai avanti; se no reagisci come dice il metodo, senza dire la risposta. La lezione è cominciata con questa apertura: «${pianoDi(tp).apertura.replace(/\n/g, " ")}». Finite le frasi del piano, le altre frasi da completare le inventi tu, dello stesso tipo)>
+  ${pianoDi(tp).piano}
   </piano_della_lezione>` : ""}
   <frasi_di_esempio_che_puoi_usare (solo le frasi inglesi; la riga in italiano la scrivi tu e NON racconta che cosa succede)>
   ${esempi}
@@ -2658,7 +2662,7 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
         ? "NOTA DEL PROGRAMMA: la risposta dello studente è GIUSTA (coincide con una delle risposte giuste che avevi previsto). Confermalo con chiarezza («Esatto»), senza dire che è sbagliata."
         : `NOTA DEL PROGRAMMA: il messaggio dello studente non coincide con le risposte che avevi previsto (${prima.risposte.join(" / ")}). Se è un tentativo di risposta, controlla con attenzione se è comunque corretta in questa frase prima di dire che è sbagliata: se è corretta, diglielo.`;
     }
-    if (!msgs.length && PIANI[UNIT.topics[t].title]) return { messaggio: PIANI[UNIT.topics[t].title].apertura, risposte: [] };
+    if (!msgs.length && pianoDi(UNIT.topics[t])) return { messaggio: pianoDi(UNIT.topics[t]).apertura, risposte: [] };
     const dialogo = msgs.length ? msgs.map(m => `${m.chi}: ${m.testo}`).join("\n\n") : "(la lezione non è ancora cominciata)";
     const user = `${materialeArgomento(t)}
 
