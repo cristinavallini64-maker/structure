@@ -81,6 +81,12 @@ async function carica(){
     const b = document.createElement("button"); b.type = "button"; b.textContent = t.title;
     b.onclick = () => inizia(k, b); $("argomenti").appendChild(b);
   });
+  const rb = document.createElement("button"); rb.type = "button"; rb.id = "ricomincia"; rb.hidden = true; rb.textContent = "↺ Ricomincia da capo";
+  rb.style.cssText = "display:block;margin:10px auto 0;font-size:13px;opacity:.85;";
+  $("chat").insertAdjacentElement("beforebegin", rb);
+  /* si riapre l'ultimo argomento su cui si stava lavorando */
+  let ult = null; try{ ult = localStorage.getItem(chiaveUltimo); }catch(e){}
+  if(ult !== null && UNITA.topics[+ult] && leggiChat(+ult).length) inizia(+ult, $("argomenti").children[+ult]);
 }
 
 async function chiedi(){
@@ -93,16 +99,30 @@ async function chiedi(){
     clearTimeout(timer);
     const j = await r.json(); att.remove();
     if(j.error){ aggiungi("tutor", j.error + " Premi Invia per riprovare.", "tutor errore"); return false; }
-    messaggi.push({chi:"tutor", testo:j.messaggio, risposte:j.risposte||[]}); aggiungi("tutor", j.messaggio); return true;
+    messaggi.push({chi:"tutor", testo:j.messaggio, risposte:j.risposte||[]}); aggiungi("tutor", j.messaggio); salvaChat(); return true;
   }catch(e){ att.remove(); aggiungi("tutor", "Il tutor non risponde. Premi Invia per riprovare.", "tutor errore"); return false; }
   finally{ occupato = false; $("invia").disabled = false; $("testo").focus(); }
 }
 
-function inizia(k, bottone){
+/* la conversazione resta salvata su questo dispositivo, argomento per argomento */
+const chiaveChat = k => `studia-chat-s-u${u}-t${k}`, chiaveUltimo = `studia-ultimo-s-u${u}`;
+function salvaChat(){ try{ localStorage.setItem(chiaveChat(topic), JSON.stringify(messaggi)); localStorage.setItem(chiaveUltimo, String(topic)); }catch(e){} }
+function leggiChat(k){ try{ const m = JSON.parse(localStorage.getItem(chiaveChat(k)) || "[]"); return Array.isArray(m) ? m : []; }catch(e){ return []; } }
+function inizia(k, bottone, daCapo){
   if(occupato) return;
-  topic = k; messaggi = []; $("chat").innerHTML = "";
+  topic = k; $("chat").innerHTML = "";
   document.querySelectorAll(".argomenti button").forEach(b => b.classList.toggle("attivo", b === bottone));
-  $("form").hidden = false; chiedi();
+  $("form").hidden = false;
+  if(daCapo){ try{ localStorage.removeItem(chiaveChat(k)); }catch(e){} }
+  messaggi = daCapo ? [] : leggiChat(k);
+  try{ localStorage.setItem(chiaveUltimo, String(k)); }catch(e){}
+  const r = $("ricomincia");
+  if(messaggi.length){
+    aggiungi("tutor", "Riprendi da dove eri arrivato. Se vuoi ripartire dall'inizio di questo argomento, premi «Ricomincia da capo».", "tutor nota");
+    messaggi.forEach(m => aggiungi(m.chi, m.testo));
+    r.hidden = false; r.onclick = () => { if(confirm("Vuoi cancellare questa conversazione e ricominciare da capo?")) inizia(k, bottone, true); };
+    if(messaggi[messaggi.length-1].chi === "studente") chiedi();
+  } else { r.hidden = true; chiedi(); }
 }
 
 $("form").addEventListener("submit", async e => {
@@ -110,7 +130,7 @@ $("form").addEventListener("submit", async e => {
   const t = $("testo").value.trim();
   const ultimo = messaggi[messaggi.length - 1];
   if(!t){ if(topic !== null && (!ultimo || ultimo.chi === "studente")) chiedi(); return; }
-  messaggi.push({chi:"studente", testo:t}); aggiungi("studente", t); $("testo").value = "";
+  messaggi.push({chi:"studente", testo:t}); aggiungi("studente", t); $("testo").value = ""; salvaChat();
   await chiedi();
 });
 $("testo").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("form").requestSubmit(); } });
