@@ -1404,7 +1404,7 @@ function creaMotore(UNIT) {
           headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           signal: AbortSignal.timeout(Math.max(5000, restante() - 500)),
           body: JSON.stringify({
-            model: modello, max_tokens: 1200,
+            model: modello, max_tokens: 2500,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
             messages: [{ role: "user", content: user }],
             tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema }],
@@ -1416,7 +1416,8 @@ function creaMotore(UNIT) {
         const d = await res.json();
         const blocco = (d.content || []).find(b => b.type === "tool_use");
         if (!blocco || !blocco.input) { ultimoErrore = "risposta di Claude non utilizzabile"; diag.push({ claude: ultimoErrore }); return null; }
-        diag.push({ modello, ms: Date.now() - t0 });
+        diag.push({ modello, ms: Date.now() - t0, stop: d.stop_reason });
+        if (d.stop_reason === "max_tokens") ultimoErrore = "risposta di Claude troncata";
         return blocco.input;
       } catch (e) { ultimoErrore = `collegamento a Claude fallito: ${String(e && e.message || e).slice(0, 120)}`; diag.push({ claude: ultimoErrore }); return null; }
     }
@@ -2522,10 +2523,9 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
     name: "lezione",
     description: "Il prossimo messaggio dell'insegnante allo studente. Compila i campi nell'ordine: prima ragioni (lo studente non lo vede), poi scrivi il messaggio.",
     input_schema: { type: "object", properties: {
-      che_cosa_ha_fatto: { type: "string", description: "Solo per te, breve. Che cosa ha scritto lo studente e che cosa dimostra: risposta giusta / risposta sbagliata (che cosa ha capito e che cosa no) / non sa / fa una domanda / chiede la soluzione / altro. Se la lezione comincia adesso: «inizio»." },
-      passo: { type: "string", description: "Solo per te, breve. Quale punto della regola state facendo, dov'è la difficoltà e quale strada usi (A coppia di frasi, B osservazione, C smontaggio, D raggruppamento); a che punto siete (scoperta / uso) e che cosa fai adesso. Se fai una domanda, scrivi qui la risposta giusta che ti aspetti (nella strada A: la risposta con la frase A e con la frase B, che devono essere diverse)." },
-      messaggio: { type: "string", description: "Quello che dici allo studente: al massimo tre righe brevi, UNA sola richiesta in fondo." },
-      controllo: { type: "string", description: "Solo per te. Rileggi il messaggio: una sola richiesta? nessuna alternativa nella domanda? l'italiano non rivela la risposta? non ripeti una domanda già risolta? Se trovi un difetto, CORREGGI il campo messaggio prima di rispondere e scrivi qui «ok»." },
+      che_cosa_ha_fatto: { type: "string", description: "Solo per te, al massimo 20 parole. Che cosa ha scritto lo studente e che cosa dimostra: risposta giusta / risposta sbagliata (che cosa ha capito e che cosa no) / non sa / fa una domanda / chiede la soluzione / altro. Se la lezione comincia adesso: «inizio»." },
+      passo: { type: "string", description: "Solo per te, al massimo 50 parole. Quale punto della regola state facendo, dov'è la difficoltà e quale strada usi (A coppia di frasi, B osservazione, C smontaggio, D raggruppamento); a che punto siete (scoperta / uso) e che cosa fai adesso. Se fai una domanda, scrivi qui la risposta giusta che ti aspetti (nella strada A: la risposta con la frase A e con la frase B, che devono essere diverse)." },
+      messaggio: { type: "string", description: "OBBLIGATORIO, mai vuoto. Quello che dici allo studente: al massimo tre righe brevi, UNA sola richiesta in fondo. Prima di scriverlo controlla: una sola richiesta, nessuna alternativa nella domanda, l'italiano non rivela la risposta, non ripeti una domanda già risolta." },
       risposte: { type: "array", items: { type: "string" }, description: "se il messaggio finisce con una frase da completare: TUTTE le scritture giuste di quello che va nello spazio (solo quello che va nello spazio: contratta, estesa); altrimenti vuoto" }
     }, required: ["che_cosa_ha_fatto", "passo", "messaggio"] }
   };
@@ -2632,6 +2632,11 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
     modelloPrima = env.MODEL_SPIEGA || MODEL_DEFAULT; // il modello veloce per primo: se non risponde, dopo 3 s parte anche il Flash
     scadenza = Date.now() + 45000;
     let a = await chiamaRaw(env, METODO_SPIEGA, user, TOOL_SPIEGA);
+    // se il messaggio arriva vuoto, una seconda richiesta
+    if ((!a || typeof a.messaggio !== "string" || !a.messaggio.trim()) && restante() > 8000) {
+      diag.push({ messaggio_vuoto: a ? Object.keys(a).join(",") : "nessuna risposta" });
+      a = await chiamaRaw(env, METODO_SPIEGA, `${user}\n\nATTENZIONE: il campo «messaggio» è obbligatorio e non può essere vuoto.`, TOOL_SPIEGA);
+    }
     const smentisce = m => /^(?:[^.!?\n]{0,40})?(non è corrett|non è giust|attenzione|riprova|sbagliat|non ci siamo|quasi|rileggi)/i.test(String(m || "").trim());
     // una sola cosa per messaggio: se prima della frase da completare c'è già una domanda allo studente,
     // tolgo la frase da completare e il tutor aspetta la risposta alla domanda
