@@ -1406,16 +1406,21 @@ function creaMotore(UNIT) {
           body: JSON.stringify({
             model: modello, max_tokens: 2500,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-            messages: [{ role: "user", content: user }],
+            messages: [{ role: "user", content: `${user}\n\nRispondi SOLO chiamando lo strumento «${tool.name}», senza altro testo.` }],
             tools: [{ name: tool.name, description: tool.description, input_schema: tool.input_schema }],
-            tool_choice: { type: "tool", name: tool.name }
+            tool_choice: { type: "auto" }
           })
         });
         if (res.status === 429 || res.status === 529) { diag.push({ claude: `occupato (${res.status})`, ms: Date.now() - t0 }); await pausa(1200); continue; }
         if (!res.ok) { ultimoErrore = `Claude ${modello} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`; diag.push({ claude: ultimoErrore }); return null; }
         const d = await res.json();
         const blocco = (d.content || []).find(b => b.type === "tool_use");
-        if (!blocco || !blocco.input) { ultimoErrore = "risposta di Claude non utilizzabile"; diag.push({ claude: ultimoErrore }); return null; }
+        if (!blocco || !blocco.input) {
+          // il modello ha risposto con testo invece che con lo strumento: per la lezione il testo è il messaggio
+          const testo = (d.content || []).filter(b => b.type === "text").map(b => b.text).join("\n").trim();
+          if (tool.name === "lezione" && testo) { diag.push({ modello, ms: Date.now() - t0, testo_libero: true }); return { messaggio: testo, risposte: [] }; }
+          ultimoErrore = "risposta di Claude non utilizzabile"; diag.push({ claude: ultimoErrore }); return null;
+        }
         diag.push({ modello, ms: Date.now() - t0, stop: d.stop_reason });
         if (d.stop_reason === "max_tokens") ultimoErrore = "risposta di Claude troncata";
         return blocco.input;
