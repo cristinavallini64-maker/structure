@@ -1,0 +1,10 @@
+G={1:["Musica, giochi e rompicapi","Lavori manuali, collezioni e altro","Sport","Attività all'aperto","Travestimenti e imparare a fare"],
+2:["I mestieri","Studi e titoli di studio","Lavoro e carriera","Make: decisioni e programmi","Make: impegno ed errori","Scelte di vita e lavori di casa"],
+3:["Stanze e piani","I mobili","Elettrodomestici, finestre e decorazioni","Case e quartieri","Descrivere i luoghi ed espressioni"],
+4:["Aggettivi: quando un libro ci piace","Aggettivi: libri brutti e storie cupe","Generi di narrativa","Saggistica e mondo dei libri","Le parti di una storia"],
+5:["Disastri naturali","Tempeste e clima estremo","Il tempo di tutti i giorni","Cambiamento climatico ed energia","Natura e acqua in pericolo","Abitudini verdi ed espressioni"],
+6:["Chi ha il potere","Elezioni e promesse","Problemi sociali","Protesta e cambiamento","Le qualità di un leader"],
+7:["Le persone dello sport","Luoghi e attrezzatura","Partite e risultati","Allenamento e forma fisica","Infortuni e fair play"],
+8:["I criminali","Reati e furti con scasso","Le indagini","Prove e arresti","In tribunale","La pena"],
+9:["Tessuti","Metalli, pietre e altri materiali","Forme e fantasie","Età, consistenza e misura","Invenzioni e nuovi prodotti"],
+10:["Programmi TV","Guardare e lo streaming","Le persone della TV","Notizie e social media","Dietro le quinte"]}
