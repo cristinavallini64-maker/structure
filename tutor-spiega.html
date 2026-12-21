@@ -60,7 +60,7 @@ button.primary:hover{background:var(--accent2)} button.primary:disabled{opacity:
   </article>
 </main>
 <script>
-const WORKER = "https://tutor1.cristinavallini64.workers.dev/";
+const WORKER = "https://tutor-prova.cristinavallini64.workers.dev/"; // tutor nuovo (Claude); quello di prima: https://tutor1.cristinavallini64.workers.dev/
 const u = Math.max(1, Math.min(10, parseInt(new URLSearchParams(location.search).get("u"), 10) || 1));
 let UNITA = null, topic = null, messaggi = [], occupato = false;
 const $ = id => document.getElementById(id);
@@ -105,7 +105,7 @@ async function chiedi(){
 }
 
 /* la conversazione resta salvata su questo dispositivo, argomento per argomento */
-const chiaveChat = k => `studia-chat-s-u${u}-t${k}`, chiaveUltimo = `studia-ultimo-s-u${u}`;
+const chiaveChat = k => `studia2-chat-s-u${u}-t${k}`, chiaveUltimo = `studia2-ultimo-s-u${u}`;
 function salvaChat(){ try{ localStorage.setItem(chiaveChat(topic), JSON.stringify(messaggi)); localStorage.setItem(chiaveUltimo, String(topic)); }catch(e){} }
 function leggiChat(k){ try{ const m = JSON.parse(localStorage.getItem(chiaveChat(k)) || "[]"); return Array.isArray(m) ? m : []; }catch(e){ return []; } }
 function inizia(k, bottone, daCapo){
