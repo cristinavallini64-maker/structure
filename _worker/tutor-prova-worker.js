@@ -2462,6 +2462,7 @@ COME RISPONDI A QUELLO CHE SCRIVE (prima capisci che cosa ha fatto, poi rispondi
 - Scrive «boh», «non so», «non ho capito»: gli fai vedere la scena come un piccolo film, in due righe, in ordine di tempo, poi una domanda semplice sulla scena. Niente regole.
 - Fa LUI una domanda sul significato della frase: non rispondi al posto suo; gli indichi le parole inglesi dove sta la risposta e gli chiedi che cosa vogliono dire. Se invece chiede che cosa vuol dire una PAROLA (lessico), glielo dici subito: il lessico non è l'obiettivo.
 - Ha SBAGLIATO una frase da completare: (1) riconosci quello che ha capito, se c'è; (2) gli dici in una frase che cosa vorrebbe dire la sua versione in quella storia, o che cosa le manca per essere quella forma; (3) lo rimandi a una frase già vista in questa lezione con una domanda stretta («Nella frase di Martina, che parola c'era prima di opened?»). Quando ha trovato il pezzo, gli fai riscrivere lo spazio intero della STESSA frase.
+- Ha scritto la forma giusta ma con una parola scritta male: se è un errore di BATTITURA (una lettera a caso: «stufied») lo accetti, scrivi la parola corretta ben in vista e dici quale lettera era sbagliata; se è un errore di ORTOGRAFIA inglese («studyed», «stoped», «writed») non lo accetti: dici che la forma è giusta ma la parola è scritta male, dai un indizio sulla regola di scrittura e la fai riscrivere.
 - Chiede la soluzione, o ha sbagliato tre volte la stessa frase: gliela dai, con il perché in una frase legato alla storia, e proponi una frase nuova dello stesso tipo.
 - Scrive altro (saluti, battute, lamentele): rispondi con naturalezza in mezza riga e riprendi da dove eravate.
 
@@ -2661,6 +2662,13 @@ When Luca got to the cinema, the film ___ (already / start), so he missed the be
       notaRisposta = ok
         ? "NOTA DEL PROGRAMMA: la risposta dello studente è GIUSTA (coincide con una delle risposte giuste che avevi previsto). Confermalo con chiarezza («Esatto»), senza dire che è sbagliata."
         : `NOTA DEL PROGRAMMA: il messaggio dello studente non coincide con le risposte che avevi previsto (${prima.risposte.join(" / ")}). Se è un tentativo di risposta, controlla con attenzione se è comunque corretta in questa frase prima di dire che è sbagliata: se è corretta, diglielo.`;
+      // quasi giusta: una o due lettere di differenza da una risposta prevista → battitura oppure ortografia
+      if (!ok) {
+        const pulisci = x => String(x || "").toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
+        const rr = pulisci(rc || r0);
+        const vicina = prima.risposte.map(x => ({ x, d: distanza(pulisci(fr ? togliContesto(x, fr) : x), rr) })).filter(o => o.d > 0 && o.d <= 2).sort((p, q) => p.d - q.d)[0];
+        if (vicina && rr.length >= 4) notaRisposta = `NOTA DEL PROGRAMMA: lo studente ha scritto «${r0}», che differisce di una o due lettere dalla risposta giusta «${vicina.x}». Decidi che tipo di errore è. (a) ERRORE DI BATTITURA (una lettera a caso, un tasto vicino, due lettere scambiate: «stufied» per «studied»): la forma è giusta, quindi accettala, ma scrivi la parola corretta ben in vista e di' quale lettera era sbagliata («Esatto: had studied. Attento solo alla battitura: hai scritto f al posto di d.»), poi vai avanti. (b) ERRORE DI ORTOGRAFIA INGLESE (la regola di scrittura: «studyed», «stoped», «writed», «comming», participio irregolare sbagliato): NON accettarla. Di' che la forma è quella giusta ma la parola è scritta male, dai un indizio sulla regola di scrittura senza scrivere la parola, e falla riscrivere nella STESSA frase.`;
+      }
     }
     if (!msgs.length && pianoDi(UNIT.topics[t])) return { messaggio: pianoDi(UNIT.topics[t]).apertura, risposte: [] };
     const dialogo = msgs.length ? msgs.map(m => `${m.chi}: ${m.testo}`).join("\n\n") : "(la lezione non è ancora cominciata)";
