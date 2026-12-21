@@ -19,6 +19,10 @@ R('<span class="logo">Unit 6 · Esercitati</span><span class="logo-sub">The Stru
 R('<b>dodici tipi di esercizio</b>','<b>%s tipi di esercizio</b>'%M['count'])
 R('"writing:Unit 6 S – traccia "','"writing:Unit %d S – traccia "'%N)
 R('scrivi <b>120–150 parole</b>','scrivi <b>%d–%d parole</b>'%(m.WR['min'],m.WR['max']))
+if getattr(m,'CM',False):
+    R('function grade(e,vals){','function csig(x){const t=normC(x).replace(/,/g," , ").split(/\s+/).filter(Boolean);let n=0;const o=[];t.forEach(w=>{if(w===",")o.push(n);else n++;});return o.join("-");}\nfunction sentOkC(v,acc){const r=sentOk(v,acc);return r&&acc.some(a=>csig(a)===csig(v))?r:0;}\nfunction grade(e,vals){')
+    R('return vals.map((v,i)=>sentOk(v,e.items[i].acc));','return vals.map((v,i)=>(e.items[i].cm?sentOkC:sentOk)(v,e.items[i].acc));',2)
+    R('const a=norm(v),E=exp.map(norm),m=[];if(!a)return ["non hai scritto niente"];','const a=norm(v),E=exp.map(norm),m=[];if(!a)return ["non hai scritto niente"];if(E.includes(a)&&typeof csig==="function"&&!exp.some(x=>csig(x)===csig(v)))return ["controlla le virgole: senza virgole la relativa dice di quale persona o cosa si parla (defining); fra virgole aggiunge solo un\'informazione in più (non-defining)"];')
 left=[x for x in re.findall(r'.{30}Unit 6.{20}',s) if 'Lessico Unit 6' not in x]
 assert not left,left
 open(S+'esercitati-u%d.html'%N,'w',encoding='utf-8').write(s)

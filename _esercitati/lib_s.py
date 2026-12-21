@@ -27,3 +27,12 @@ def trans(title,rows):
 def story(title,text,keys,why):
     n=len(re.findall(r'\{[^}]*\}',text)); assert n==len(keys)==len(why),(n,len(keys),len(why))
     return {'type':'story','title':title,'text':text,'keys':[_acc(k) for k in keys],'why':why}
+
+def sentC(title,rows):
+    e=sent(title,rows)
+    for it in e['items']: it['cm']=True
+    return e
+def transC(title,rows):
+    e=trans(title,rows)
+    for it in e['items']: it['cm']=True
+    return e
