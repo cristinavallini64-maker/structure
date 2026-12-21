@@ -1402,7 +1402,7 @@ function creaMotore(UNIT) {
         const res = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
           headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          signal: AbortSignal.timeout(Math.max(2000, Math.min(25000, restante() - 1000))),
+          signal: AbortSignal.timeout(Math.max(5000, restante() - 500)),
           body: JSON.stringify({
             model: modello, max_tokens: 1200,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
@@ -1426,6 +1426,8 @@ function creaMotore(UNIT) {
   async function chiamaRaw(env, system, user, tool) {
     const c = await chiamaClaude(env, system, user, tool);
     if (c) return c;
+    // prova: se c'è la chiave di Claude non si passa ad altri modelli, così si vede l'errore vero
+    if (typeof env.ANTHROPIC_API_KEY === "string" && env.ANTHROPIC_API_KEY.trim()) { ultimoErrore = ultimoErrore || "Claude non ha risposto"; return null; }
     const erroreClaude = ultimoErrore;
     const m = await chiamaMistral(env, system, user, tool);
     if (m) return m;
